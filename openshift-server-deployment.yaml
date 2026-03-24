@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grpc-greeter-server
+  labels:
+    app: grpc-greeter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grpc-greeter
+  template:
+    metadata:
+      labels:
+        app: grpc-greeter
+    spec:
+      containers:
+      - name: grpc-greeter-server
+        image:  quay.io/vinpath/grpctest_server:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 50051
+          name: grpc
+        env:
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        readinessProbe:
+          tcpSocket:
+            port: 50051
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: 50051
+          initialDelaySeconds: 15
+          periodSeconds: 20
+
+
+---
+
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: grpc-greeter-server
+  labels:
+    app: grpc-greeter
+spec:
+  selector:
+    app: grpc-greeter
+  ports:
+  - protocol: TCP
+    port: 50051
+    targetPort: 50051
+    appProtocol: h2c # Use h2c for cleartext HTTP/2
+  type: ClusterIP
+
+
+---
+
+
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: grpc-greeter-server-route
+spec:
+  to:
+    kind: Service
+    name: grpc-greeter-server
+  port:
+    targetPort: grpc
+  tls:
+    termination: passthrough
+    insecureEdgeTerminationPolicy: Redirect
